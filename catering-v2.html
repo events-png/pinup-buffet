@@ -33,17 +33,25 @@ const fmtDate=d=>d?new Date(d+"T12:00:00").toLocaleDateString("de-DE"):"-";
 async function load(){
  if(!token){$("event").textContent="Kein gültiger Auswahl-Link.";return}
  const result=await db.rpc("get_catering_by_token",{p_token:token});
- if(result.error||!result.data){$("event").textContent="Anfrage nicht gefunden.";return}
+ if(result.error||!result.data){$("event").textContent="Catering-Auswahl konnte nicht geladen werden: "+(result.error?.message||"Link nicht gefunden");return}
  data=result.data;
  const catalogResponse=await db.rpc("get_catering_catalog_by_token",{p_token:token});
  const catalog= catalogResponse.error ? [] : (catalogResponse.data||[]);
+ if(catalogResponse.error){$("deadline").textContent="Fehler beim Laden des Catering-Katalogs: "+catalogResponse.error.message;}
+ const availableCategories=Array.isArray(data.categories)?data.categories:
+   (Array.isArray(data.selected_categories)?data.selected_categories:[]);
+ if(availableCategories.length===0){
+   $("deadline").textContent="Für diesen Catering-Link sind keine Auswahlkategorien hinterlegt. Bitte im Eventquote-Angebot den Kundenlink mit den gewünschten Kategorien neu vorbereiten.";
+   $("event").textContent=(data.customer_name||"Catering")+" · "+fmtDate(data.event_date);
+   return;
+ }
  $("event").textContent=data.customer_name+" · "+fmtDate(data.event_date)+" · "+data.guest_count+" Personen";
  const until=new Date(data.editable_until);
  editable=data.status==='open'&&Number.isFinite(until.getTime())&&Date.now()<=until.getTime();
  $("deadline").textContent="Änderungsfrist: "+(data.editable_until?until.toLocaleString("de-DE"):"nicht verfügbar")+
   (data.status==="finalized"?" · Verbindlich übermittelt. Keine weiteren Änderungen möglich.":editable?" · Sie können die Auswahl bis dahin ändern.":" · Die Auswahl ist abgeschlossen.");
  const container=$("categories");
- for(const key of data.categories||[]){
+ for(const key of availableCategories){
   const section=document.createElement("section");
   const heading=document.createElement("h2");heading.textContent=categories[key]||key;
   if(key==="canapes"||key==="fingerfood"||key==="dessert"){
@@ -58,6 +66,9 @@ async function load(){
   }
   const rows=document.createElement("div");rows.dataset.category=key;section.append(rows);
   const entries=(data.items||[]).filter(item=>item.category===key);
+  if(catalogResponse.error && entries.length===0){
+    const warn=document.createElement("p");warn.textContent="Artikelliste momentan nicht verfügbar.";section.append(warn);
+  }
   if((key==="fingerfood"||key==="canapes"||key==="dessert"||key==="geschirr"||key==="mobiliar"||key==="tischwaesche"||key==="personal") && catalog.some(item=>item.category===key)){
    for(const choice of catalog.filter(item=>item.category===key)){
     const saved=entries.find(item=>item.item_name===choice.name);
@@ -182,6 +193,6 @@ async function save(finalize=false){
   (finalize?"Ihre Catering-Auswahl wurde verbindlich übermittelt. Änderungen sind jetzt nicht mehr möglich.":"Ihre Auswahl wurde gespeichert. Sie können sie bis zum Fristablauf erneut bearbeiten.");
  if(!result.error&&finalize){editable=false;document.querySelectorAll("#categories input, #categories button").forEach(el=>el.disabled=true);$("speichern").disabled=true;$("finalisieren").disabled=true;$("deadline").textContent="Catering-Auswahl verbindlich übermittelt · Keine weiteren Änderungen möglich.";}
 }
-load();
+load().catch(err=>{console.error("Catering-Auswahl:",err);$("event").textContent="Catering-Auswahl konnte nicht dargestellt werden."; $("deadline").textContent="Technischer Fehler: "+(err?.message||String(err));});
 </script>
 </body></html>
