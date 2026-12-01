@@ -176,7 +176,27 @@ $('laden').onclick=async()=>{
     const key=JSON.stringify([item.name,item.vegan===true,item.allergen_codes||null,item.additive_codes||null]);
     if(!uniq.has(key))uniq.set(key,item);
   });
-  const oneSet=[...uniq.values()];
+  // Druckgruppen entsprechen den freigegebenen Papier-Schildern.
+  // Nur im Schilderdruck zusammenfassen, nie die einzelnen Buchungs-/Rezepturdaten.
+  function combinePrintingItems(items,keys,labelName){
+    const picked=keys.map(name=>items.find(x=>x.name===name));
+    if(picked.some(x=>!x))return items;
+    const allCodes=Array.from(new Set(picked.flatMap(x=>x.allergen_codes||[])));
+    const allAdditives=Array.from(new Set(picked.flatMap(x=>x.additive_codes||[])));
+    const merged={
+      name:labelName,
+      vegan:picked.every(x=>x.vegan===true),
+      allergen_codes:allCodes.length?allCodes:null,
+      additive_codes:allAdditives.length?allAdditives:null,
+      allergen_review_status:'fachlich_geprueft'
+    };
+    const first=items.findIndex(x=>keys.includes(x.name));
+    return items.filter(x=>!keys.includes(x.name)).toSpliced(first,0,merged);
+  }
+  let oneSet=[...uniq.values()];
+  oneSet=combinePrintingItems(oneSet,['Ketchup','Burgersauce','Senf'],'Ketchup, Burgersauce & Senf');
+  // American Buffet: drei vorhandene Komponenten auf einem Schild.
+  if(id===4)oneSet=combinePrintingItems(oneSet,['Salat','Tomaten','Gurken'],'Salat, Tomate & Gurke');
   // Jeder Satz beginnt auf einer eigenen A4-Seite, auch wenn der letzte
   // Bogen des vorherigen Satzes noch freie Felder besitzt.
   for(let copy=0;copy<sets;copy++){
