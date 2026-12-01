@@ -27,7 +27,7 @@ jobs:
         run: |
           mkdir -p public
           cp schilder.html public/schilder.html
-          printf '%s\n' '<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=schilder.html"><title>Pin-Up Buffetschilder</title></head><body><a href="schilder.html">Schildergenerator öffnen</a></body></html>' > public/index.html
+          cp index.html public/index.html
       - uses: actions/upload-pages-artifact@v4
         with:
           path: public
