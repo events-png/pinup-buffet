@@ -87,14 +87,19 @@ const cardLines={
   'Ketchup, Burgersauce & Senf':['Ketchup','Burgersauce','Senf'],
   'Potato Wedges + Baked Potatos':['Potato Wedges','Baked Potatoes'],
   'Zwiebeln + Röstzwiebeln':['Zwiebeln','Röstzwiebeln'],
+  'Gouda + Chester':['Gouda','Chester'],
+  'Tomaten + Salat':['Tomaten','Salat'],
   'Blumenkohl und Brokkoli mit Sauce Hollandaise':['Blumenkohl & Brokkoli','mit Sauce Hollandaise'],
   'Salat von Mini Mozzarella und Cherrytomaten':['Mini-Mozzarella','mit Cherrytomaten'],
   'Rucolasalat mit Möhren, Parmesan und Balsamico-Dressing':['Rucolasalat mit Möhren,','Parmesan und','Balsamico-Dressing']
 };
-const listNames=new Set(['Salat, Tomate & Gurke','Ketchup, Burgersauce & Senf','Potato Wedges + Baked Potatos','Zwiebeln + Röstzwiebeln']);
+const listNames=new Set(['Salat, Tomate & Gurke','Ketchup, Burgersauce & Senf']);
+// Zeichen "+" ist ein Datenbank-Trennzeichen, kein Drucktext.
+// Bei mehreren Bestandteilen immer eigene Zeilen mit sichtbarem Abstand.
 // Fallback: kein Umbruch nach blossen Bindewoertern oder kurzen Restworten.
 function nameLines(name){
   if(cardLines[name])return cardLines[name];
+  if(/\s+\+\s+/.test(name))return name.split(/\s+\+\s+/).map(x=>x.trim()).filter(Boolean);
   const words=name.split(/\s+/);if(words.length<3)return [name];
   const result=[];let line='';
   const max=24;
@@ -120,7 +125,7 @@ function schild(item){
   const lines=nameLines(item.name);
   if(lines.length===1)block.classList.add('single');
   const title=document.createElement('div');title.className='name';
-  if(listNames.has(item.name))title.classList.add('components');
+  if(listNames.has(item.name)||/\s+\+\s+/.test(item.name)||cardLines[item.name]&&item.name.includes(' + '))title.classList.add('components');
   for(const line of lines){
     const el=document.createElement('span');el.className='line';el.textContent=line;
     title.appendChild(el);
@@ -199,6 +204,9 @@ $('laden').onclick=async()=>{
   oneSet=combinePrintingItems(oneSet,['Ketchup','Burgersauce','Senf'],'Ketchup, Burgersauce & Senf');
   // American Buffet: drei vorhandene Komponenten auf einem Schild.
   if(id===4)oneSet=combinePrintingItems(oneSet,['Salat','Tomaten','Gurken'],'Salat, Tomate & Gurke');
+  // Premium: Gurken sind eine Komponente des Gruppenpostens Gurken/Gewuerzgurken.
+  // Nur Gurken mit Tomaten/Salat zusammenfassen; Gewuerzgurken bleiben eigenes Schild.
+  if(id===7||id===5)oneSet=combinePrintingItems(oneSet,['Tomaten + Salat','Gurken'],'Salat, Tomate & Gurke');
   // Jeder Satz beginnt auf einer eigenen A4-Seite, auch wenn der letzte
   // Bogen des vorherigen Satzes noch freie Felder besitzt.
   for(let copy=0;copy<sets;copy++){
