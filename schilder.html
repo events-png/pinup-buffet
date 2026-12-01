@@ -36,6 +36,7 @@ button,input,select{font:inherit;padding:8px}button{background:#c8ad63;border:0;
 <p>Interner Druckexport. Nur fachlich geprüfte Kennzeichnungen sind zur Ausgabe freigegeben.</p>
 <div class="controls" id="steuerung" hidden>
 <label>Buffet <select id="vorlage"></select></label>
+<label>Drucksätze <input id="drucksaetze" type="number" min="1" max="20" step="1" value="1" style="width:76px" aria-label="Anzahl vollständiger Schildersätze"></label>
 <button id="laden">Schilder vorbereiten</button><button id="drucken" disabled>Drucken (100 %)</button>
 <span id="status"></span>
 </div></header>
@@ -162,13 +163,34 @@ $('laden').onclick=async()=>{
     }else if(i.allergen_review_status==='fachlich_geprueft')verified.push(i);
     else excluded++;
   });
-  for(let i=0;i<verified.length;i+=4){
-    const sheet=document.createElement('section');sheet.className='blatt';
-    verified.slice(i,i+4).forEach(item=>sheet.appendChild(schild(item)));
-    $('seiten').appendChild(sheet);
+  const sets=Number($('drucksaetze').value);
+  if(!Number.isInteger(sets)||sets<1||sets>20){
+    $('status').textContent='Bitte 1 bis 20 vollständige Drucksätze wählen.';
+    return;
   }
-  $('status').textContent=verified.length+' freigegebene Schilder, '+excluded+' noch ungeprüft (nicht gedruckt).';
-  $('drucken').disabled=verified.length===0;
+  // Nur identische Schilder innerhalb eines Satzes zusammenfassen.
+  // Unterschiedliche Allergen- oder Vegan-Kennzeichnungen niemals zusammenlegen.
+  const uniq=new Map();
+  verified.forEach(item=>{
+    const key=JSON.stringify([item.name,item.vegan===true,item.allergen_codes||null,item.additive_codes||null]);
+    if(!uniq.has(key))uniq.set(key,item);
+  });
+  const oneSet=[...uniq.values()];
+  // Jeder Satz beginnt auf einer eigenen A4-Seite, auch wenn der letzte
+  // Bogen des vorherigen Satzes noch freie Felder besitzt.
+  for(let copy=0;copy<sets;copy++){
+    for(let i=0;i<oneSet.length;i+=4){
+      const sheet=document.createElement('section');sheet.className='blatt';
+      sheet.dataset.satz=String(copy+1);
+      oneSet.slice(i,i+4).forEach(item=>sheet.appendChild(schild(item)));
+      $('seiten').appendChild(sheet);
+    }
+  }
+  const pages=sets*Math.ceil(oneSet.length/4);
+  $('status').textContent=sets+' Satz/Sätze mit je '+oneSet.length+
+    ' Schildern: '+(sets*oneSet.length)+' Schilder auf '+pages+
+    ' A4-Seiten. '+excluded+' ungeprüfte Einträge ausgeschlossen.';
+  $('drucken').disabled=oneSet.length===0;
 };
 $('drucken').onclick=()=>window.print();
 pruefeZugang();
