@@ -13,9 +13,19 @@ button,input,select{font:inherit;padding:8px}button{background:#c8ad63;border:0;
 #seiten{margin:18px auto;width:210mm}.blatt{display:grid;grid-template-columns:88mm 88mm;grid-template-rows:130mm 130mm;justify-content:center;align-content:center;width:210mm;height:297mm;background:#fff;margin:14px auto;box-shadow:0 2px 14px #0002;break-after:page}
 .schild{width:88mm;height:130mm;border:.25mm solid #bbb;text-align:center;position:relative;overflow:hidden;padding:0 6mm}
 .logo{margin-top:9mm;font-size:23pt;color:#c8ad63;font-weight:300}.logo b{font-weight:bold;color:#111}.logo small{display:block;color:#222;font-size:9pt;font-weight:bold;letter-spacing:1px}
-.name{margin-top:13mm;font-size:14.2pt;font-weight:bold;line-height:1.55;overflow-wrap:break-word}
+/* Der feste 8,8 x 13 cm-Schnitt bleibt unveraendert. */
+.name{position:absolute;top:45mm;left:6mm;right:6mm;margin:0;font-size:14.2pt;font-weight:700;line-height:1.43;overflow-wrap:normal;hyphens:none}
+.name.single{top:51mm}
+.name .line{display:block}
+.name.components .line+.line{margin-top:2mm}
 .codes{font-size:10.5pt;font-weight:bold;font-style:italic;color:#9d7b26;margin-top:3mm}
 .vegan{font-size:10.5pt;font-weight:bold;color:#257a4d;margin-top:4mm}
+.codes,.vegan{position:relative}
+.label-content{position:absolute;top:45mm;left:6mm;right:6mm}
+.label-content.single{top:51mm}
+.label-content .name{position:static;top:auto;left:auto;right:auto}
+.label-content .codes,.label-content .vegan{position:static}
+.label-content .name .line{line-height:1.43}
 .warn{color:#8e321e;font-size:11pt;margin-top:6mm}
 @page{size:A4 portrait;margin:0}
 @media print{body{background:#fff}header,#anmeldung{display:none!important}#seiten{margin:0;width:210mm}.blatt{box-shadow:none;margin:0;break-after:page}}
@@ -59,15 +69,65 @@ async function ladeVorlagen(){
   $('vorlage').replaceChildren(...(data||[]).map(t=>{const o=document.createElement('option');o.value=t.id;o.textContent=t.name;return o}));
 }
 const getCodes=a=>Array.isArray(a)&&a.length?a.join(' '):'';
+// Manuelle Umbrueche aus der abgestimmten Druckvorlage; Datenbankname bleibt unangetastet.
+const cardLines={
+  'Hot Apple Pie mit Vanille Sauce':['Hot Apple Pie','mit Vanille Sauce'],
+  'Rindfleisch-Patty 100 g':['Rindfleisch-Patty','100 g'],
+  'Burger Pattys (Rind/100g)':['Rindfleisch-Patty','100 g'],
+  'Burger Pattys 180g (Rind)':['Rindfleisch-Patty','180 g'],
+  'Hähnchenbrustfilet 100g':['Hähnchenbrustfilet','100 g'],
+  '„No Chicken“ Patties':['„No Chicken“','Patties'],
+  'Cheesecake - New York Style':['Cheesecake','New York Style'],
+  'Fosette (Weizenbrötchen mit nativem Olivenöl)':['Fosette','Weizenbrötchen','mit Olivenöl'],
+  'Salat, Tomate & Gurke':['Salat','Tomate','Gurke'],
+  'Ketchup, Burgersauce & Senf':['Ketchup','Burgersauce','Senf'],
+  'Potato Wedges + Baked Potatos':['Potato Wedges','Baked Potatoes'],
+  'Zwiebeln + Röstzwiebeln':['Zwiebeln','Röstzwiebeln'],
+  'Blumenkohl und Brokkoli mit Sauce Hollandaise':['Blumenkohl & Brokkoli','mit Sauce Hollandaise'],
+  'Salat von Mini Mozzarella und Cherrytomaten':['Mini-Mozzarella','mit Cherrytomaten'],
+  'Rucolasalat mit Möhren, Parmesan und Balsamico-Dressing':['Rucolasalat mit Möhren,','Parmesan und','Balsamico-Dressing']
+};
+const listNames=new Set(['Salat, Tomate & Gurke','Ketchup, Burgersauce & Senf','Potato Wedges + Baked Potatos','Zwiebeln + Röstzwiebeln']);
+// Fallback: kein Umbruch nach blossen Bindewoertern oder kurzen Restworten.
+function nameLines(name){
+  if(cardLines[name])return cardLines[name];
+  const words=name.split(/\\s+/);if(words.length<3)return [name];
+  const result=[];let line='';
+  const max=24;
+  for(const word of words){
+    if(!line){line=word;continue}
+    const next=line+' '+word;
+    if(next.length<=max){line=next;continue}
+    if(/(?:\\s|^)(?:mit|und|von|in|auf|\\+|-)$/i.test(line)||line.length<9){
+      line=next;continue
+    }
+    result.push(line);line=word;
+  }
+  if(line)result.push(line);
+  if(result.length>1&&result.at(-1).length<7){
+    const tail=result.pop();result[result.length-1]+=' '+tail
+  }
+  return result;
+}
 function schild(item){
   const card=document.createElement('div');card.className='schild';
   const brand=document.createElement('div');brand.className='logo';
   brand.append('pin-',Object.assign(document.createElement('b'),{textContent:'up'}));
   const subtitle=document.createElement('small');subtitle.textContent='BOWLING';brand.appendChild(subtitle);card.appendChild(brand);
-  const title=document.createElement('div');title.className='name';title.textContent=item.name;card.appendChild(title);
+  const block=document.createElement('div');block.className='label-content';
+  const lines=nameLines(item.name);
+  if(lines.length===1)block.classList.add('single');
+  const title=document.createElement('div');title.className='name';
+  if(listNames.has(item.name))title.classList.add('components');
+  for(const line of lines){
+    const el=document.createElement('span');el.className='line';el.textContent=line;
+    title.appendChild(el);
+  }
+  block.appendChild(title);
   const codes=[getCodes(item.allergen_codes),getCodes(item.additive_codes)].filter(Boolean).join(' ');
-  if(codes){const el=document.createElement('div');el.className='codes';el.textContent=codes;card.appendChild(el)}
-  if(item.vegan){const el=document.createElement('div');el.className='vegan';el.textContent='VEGAN';card.appendChild(el)}
+  if(codes){const el=document.createElement('div');el.className='codes';el.textContent=codes;block.appendChild(el)}
+  if(item.vegan===true){const el=document.createElement('div');el.className='vegan';el.textContent='VEGAN';block.appendChild(el)}
+  card.appendChild(block);
   return card;
 }
 $('laden').onclick=async()=>{
