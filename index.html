@@ -82,6 +82,23 @@ async function ladeBuffet(){
       items.forEach(item=>{item.allergen_data=byId.get(Number(item.id))||null});
     }
   }
+  // Grouped choices remain one booking item, but component labels/vegan status
+  // are shown individually to avoid claiming that a milk-containing sauce is vegan.
+  if(items.length){
+    const {data:parts,error:partsError}=await db.from("buffet_item_components")
+      .select("buffet_item_id,component_order,name,vegan,allergen_codes,additive_codes,allergen_review_status")
+      .in("buffet_item_id",items.map(i=>i.id)).order("component_order");
+    if(partsError){console.warn("Komponenten nicht verfuegbar",partsError)}
+    else{
+      const group=new Map();
+      (parts||[]).forEach(p=>{
+        const key=Number(p.buffet_item_id);
+        if(!group.has(key))group.set(key,[]);
+        group.get(key).push(p);
+      });
+      items.forEach(item=>{item.components=group.get(Number(item.id))||[]});
+    }
+  }
   const main=document.getElementById("buffet"); main.replaceChildren();
   if(eventData.selection_type==="quantity") baueMengenAuswahl(main); else baueNormaleAuswahl(main);
   await ladeGespeichert();
@@ -107,6 +124,22 @@ function titel(main,name){const h=document.createElement("h3");h.textContent=nam
 
 function speiseText(item){
   const box=document.createElement("span");
+  if(item.components?.length){
+    const headline=document.createElement("span");
+    headline.className="speise-name";headline.textContent=item.name;
+    box.appendChild(headline);
+    item.components.forEach(p=>{
+      const sub=document.createElement("small");
+      sub.className="speise-meta";
+      let str=p.name+(p.vegan===true?" (V)":"");
+      if(p.allergen_review_status==="fachlich_geprueft"){
+        if(p.allergen_codes?.length)str+=" | Allergene: "+p.allergen_codes.join(", ");
+        if(p.additive_codes?.length)str+=" | Zusatzstoffe: "+p.additive_codes.join(", ");
+      }
+      sub.textContent=str;box.appendChild(sub);
+    });
+    return box;
+  }
   const name=document.createElement("span");
   name.className="speise-name";
   name.textContent=item.name+(item.vegan&&!item.name.includes("(V)")?" (V)":"");
