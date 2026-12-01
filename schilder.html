@@ -84,7 +84,7 @@ const cardLines={
   'Cheesecake - New York Style':['Cheesecake','New York Style'],
   'Fosette (Weizenbrötchen mit nativem Olivenöl)':['Fosette','Weizenbrötchen','mit Olivenöl'],
   'Salat, Tomate & Gurke':['Salat','Tomate','Gurke'],
-  'Ketchup, Burgersauce & Senf':['Ketchup','Burgersauce','Senf'],
+  'Ketchup, Burgersauce, Senf & BBQ Sauce':['Ketchup','Burgersauce','Senf','BBQ Sauce'],
   'Potato Wedges + Baked Potatos':['Potato Wedges','Baked Potatoes'],
   'Zwiebeln + Röstzwiebeln':['Zwiebeln','Röstzwiebeln'],
   'Gouda + Chester':['Gouda','Chester'],
@@ -93,7 +93,7 @@ const cardLines={
   'Salat von Mini Mozzarella und Cherrytomaten':['Mini-Mozzarella','mit Cherrytomaten'],
   'Rucolasalat mit Möhren, Parmesan und Balsamico-Dressing':['Rucolasalat mit Möhren,','Parmesan und','Balsamico-Dressing']
 };
-const listNames=new Set(['Salat, Tomate & Gurke','Ketchup, Burgersauce & Senf']);
+const listNames=new Set(['Salat, Tomate & Gurke','Ketchup, Burgersauce, Senf & BBQ Sauce']);
 // Zeichen "+" ist ein Datenbank-Trennzeichen, kein Drucktext.
 // Bei mehreren Bestandteilen immer eigene Zeilen mit sichtbarem Abstand.
 // Fallback: kein Umbruch nach blossen Bindewoertern oder kurzen Restworten.
@@ -201,7 +201,7 @@ $('laden').onclick=async()=>{
     return output;
   }
   let oneSet=[...uniq.values()];
-  oneSet=combinePrintingItems(oneSet,['Ketchup','Burgersauce','Senf'],'Ketchup, Burgersauce & Senf');
+  oneSet=combinePrintingItems(oneSet,['Ketchup','Burgersauce','Senf','BBQ Sauce'],'Ketchup, Burgersauce, Senf & BBQ Sauce');
   // American Buffet: drei vorhandene Komponenten auf einem Schild.
   if(id===4)oneSet=combinePrintingItems(oneSet,['Salat','Tomaten','Gurken'],'Salat, Tomate & Gurke');
   // Premium: Gurken sind eine Komponente des Gruppenpostens Gurken/Gewuerzgurken.
