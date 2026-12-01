@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pin-Up | Buffetschilder</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box}body{font-family:Arial,sans-serif;margin:0;background:#f4f4f4;color:#222}
+header{padding:18px;background:white;border-bottom:3px solid #c8ad63}h1{margin:0 0 8px}
+.controls{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-top:12px}
+button,input,select{font:inherit;padding:8px}button{background:#c8ad63;border:0;cursor:pointer;font-weight:bold}
+#status{font-size:14px}#anmeldung{padding:18px}
+#seiten{margin:18px auto;width:210mm}.blatt{display:grid;grid-template-columns:88mm 88mm;grid-template-rows:130mm 130mm;justify-content:center;align-content:center;width:210mm;height:297mm;background:#fff;margin:14px auto;box-shadow:0 2px 14px #0002;break-after:page}
+.schild{width:88mm;height:130mm;border:.25mm solid #bbb;text-align:center;position:relative;overflow:hidden;padding:0 6mm}
+.logo{margin-top:9mm;font-size:23pt;color:#c8ad63;font-weight:300}.logo b{font-weight:bold;color:#111}.logo small{display:block;color:#222;font-size:9pt;font-weight:bold;letter-spacing:1px}
+.name{margin-top:13mm;font-size:14.2pt;font-weight:bold;line-height:1.55;overflow-wrap:break-word}
+.codes{font-size:10.5pt;font-weight:bold;font-style:italic;color:#9d7b26;margin-top:3mm}
+.vegan{font-size:10.5pt;font-weight:bold;color:#257a4d;margin-top:4mm}
+.warn{color:#8e321e;font-size:11pt;margin-top:6mm}
+@page{size:A4 portrait;margin:0}
+@media print{body{background:#fff}header,#anmeldung{display:none!important}#seiten{margin:0;width:210mm}.blatt{box-shadow:none;margin:0;break-after:page}}
+</style>
+</head>
+<body>
+<header><h1>Pin-Up Buffetschilder</h1>
+<p>Interner Druckexport. Nur fachlich geprüfte Kennzeichnungen sind zur Ausgabe freigegeben.</p>
+<div class="controls" id="steuerung" hidden>
+<label>Buffet <select id="vorlage"></select></label>
+<button id="laden">Schilder vorbereiten</button><button id="drucken" disabled>Drucken (100 %)</button>
+<span id="status"></span>
+</div></header>
+<div id="anmeldung"><p>Bitte mit einem berechtigten Mitarbeiterkonto anmelden.</p>
+<input type="email" id="email" placeholder="E-Mail" autocomplete="username">
+<input type="password" id="passwort" placeholder="Passwort" autocomplete="current-password">
+<button id="login">Anmelden</button><span id="loginstatus"></span></div>
+<div id="seiten"></div>
+<script>
+const db=supabase.createClient("https://gfhvecfpdfftfkidlfjc.supabase.co","sb_publishable_jB82z-cp1ZCZdZRdaRBBig_QA1d4mft");
+const $=id=>document.getElementById(id);
+let istMitarbeiter=false;
+async function pruefeZugang(){
+  const {data:{user}}=await db.auth.getUser();
+  if(!user){$('anmeldung').hidden=false;$('steuerung').hidden=true;return}
+  const {data,error}=await db.from('staff_users').select('user_id').eq('user_id',user.id).maybeSingle();
+  istMitarbeiter=!!data&&!error;
+  $('anmeldung').hidden=istMitarbeiter;$('steuerung').hidden=!istMitarbeiter;
+  if(istMitarbeiter)await ladeVorlagen();
+  else $('loginstatus').textContent="Dieses Konto hat keinen Mitarbeiterzugang.";
+}
+$('login').onclick=async()=>{
+  $('loginstatus').textContent='Anmeldung wird geprüft ...';
+  const {error}=await db.auth.signInWithPassword({email:$('email').value,password:$('passwort').value});
+  if(error){$('loginstatus').textContent="Anmeldung fehlgeschlagen.";return}
+  $('loginstatus').textContent='';await pruefeZugang();
+};
+async function ladeVorlagen(){
+  const {data,error}=await db.from('buffet_templates').select('id,name,active').eq('active',true).order('id');
+  if(error){$('status').textContent="Buffetvorlagen konnten nicht geladen werden.";return}
+  $('vorlage').replaceChildren(...(data||[]).map(t=>{const o=document.createElement('option');o.value=t.id;o.textContent=t.name;return o}));
+}
+const getCodes=a=>Array.isArray(a)&&a.length?a.join(' '):'';
+function schild(item){
+  const card=document.createElement('div');card.className='schild';
+  const brand=document.createElement('div');brand.className='logo';
+  brand.append('pin-',Object.assign(document.createElement('b'),{textContent:'up'}));
+  const subtitle=document.createElement('small');subtitle.textContent='BOWLING';brand.appendChild(subtitle);card.appendChild(brand);
+  const title=document.createElement('div');title.className='name';title.textContent=item.name;card.appendChild(title);
+  const codes=[getCodes(item.allergen_codes),getCodes(item.additive_codes)].filter(Boolean).join(' ');
+  if(codes){const el=document.createElement('div');el.className='codes';el.textContent=codes;card.appendChild(el)}
+  if(item.vegan){const el=document.createElement('div');el.className='vegan';el.textContent='VEGAN';card.appendChild(el)}
+  return card;
+}
+$('laden').onclick=async()=>{
+  if(!istMitarbeiter)return;
+  $('drucken').disabled=true;$('seiten').replaceChildren();
+  const id=Number($('vorlage').value);
+  const {data,error}=await db.from('buffet_items')
+    .select('id,name,vegan,allergen_codes,additive_codes,allergen_review_status,active,sort_order')
+    .eq('template_id',id).eq('active',true).order('sort_order').order('id');
+  if(error){$('status').textContent='Speisen konnten nicht geladen werden.';return}
+  // NULL codes or "aus_vorlage_ungeprueft" are not a zero-allergen statement.
+  // Therefore only explicitly reviewed rows are suitable for public-facing signs.
+  const verified=(data||[]).filter(i=>i.allergen_review_status==='fachlich_geprueft');
+  const excluded=(data||[]).length-verified.length;
+  for(let i=0;i<verified.length;i+=4){
+    const sheet=document.createElement('section');sheet.className='blatt';
+    verified.slice(i,i+4).forEach(item=>sheet.appendChild(schild(item)));
+    $('seiten').appendChild(sheet);
+  }
+  $('status').textContent=verified.length+' freigegebene Schilder, '+excluded+' noch ungeprüft (nicht gedruckt).';
+  $('drucken').disabled=verified.length===0;
+};
+$('drucken').onclick=()=>window.print();
+pruefeZugang();
+</script></body></html>
