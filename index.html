@@ -16,7 +16,10 @@
     #speichern:disabled,#finalisieren:disabled{opacity:.5} #speicherstatus{margin-top:6px;font-weight:bold}
     main{max-width:850px;margin:auto;padding:8px 20px 50px} h3{margin:22px 0 8px;border-bottom:2px solid #fbbf24;padding-bottom:7px}
     label.item{display:flex;align-items:center;gap:10px;padding:11px;margin:7px 0;background:#fff;border:1px solid #e5e5e5;border-radius:6px}
-    label.item:hover{background:#fff8df} input[type=checkbox]{transform:scale(1.2)}
+    label.item:hover{background:#fff8df}
+    .speise-meta{display:block;color:#69551f;font-size:12px;margin-top:3px}
+    .speise-meta .vegan{color:#257a4d;font-weight:bold}
+    .speise-name{display:block} input[type=checkbox]{transform:scale(1.2)}
     input.menge{width:85px;padding:7px;border:1px solid #bbb;border-radius:5px;margin-left:auto}
     @media(max-width:600px){h1{font-size:19px}#veranstaltung h2{font-size:16px}header{padding:7px}#auswahlzaehler{font-size:12px}main{padding:5px 12px 40px}}
   </style>
@@ -66,6 +69,19 @@ async function ladeBuffet(){
   const {data,error}=await db.rpc("get_buffet_items_for_token",{p_token:token});
   if(error){document.getElementById("meldung").textContent="Buffet konnte nicht geladen werden.";return}
   items=data||[];
+  // Die Allergenfelder stehen in buffet_items, nicht im bestehenden Auswahl-RPC.
+  // Nur fachlich gepruefte Angaben werden Kunden angezeigt.
+  if(items.length){
+    const ids=items.map(i=>i.id);
+    const {data:details,error:detailsError}=await db.from("buffet_items")
+      .select("id,allergen_codes,additive_codes,allergen_review_status")
+      .in("id",ids);
+    if(detailsError){console.warn("Allergenangaben nicht verfuegbar",detailsError)}
+    else{
+      const byId=new Map((details||[]).map(d=>[Number(d.id),d]));
+      items.forEach(item=>{item.allergen_data=byId.get(Number(item.id))||null});
+    }
+  }
   const main=document.getElementById("buffet"); main.replaceChildren();
   if(eventData.selection_type==="quantity") baueMengenAuswahl(main); else baueNormaleAuswahl(main);
   await ladeGespeichert();
@@ -89,6 +105,26 @@ function gruppiert(){
 
 function titel(main,name){const h=document.createElement("h3");h.textContent=name;main.appendChild(h)}
 
+function speiseText(item){
+  const box=document.createElement("span");
+  const name=document.createElement("span");
+  name.className="speise-name";
+  name.textContent=item.name+(item.vegan&&!item.name.includes("(V)")?" (V)":"");
+  box.appendChild(name);
+  const a=item.allergen_data;
+  if(a?.allergen_review_status==="fachlich_geprueft"){
+    const parts=[];
+    if(a.allergen_codes?.length)parts.push("Allergene: "+a.allergen_codes.join(", "));
+    if(a.additive_codes?.length)parts.push("Zusatzstoffe: "+a.additive_codes.join(", "));
+    if(parts.length){
+      const meta=document.createElement("small");
+      meta.className="speise-meta";meta.textContent=parts.join(" | ");
+      box.appendChild(meta);
+    }
+  }
+  return box;
+}
+
 function baueNormaleAuswahl(main){
   for(const [cat,list] of gruppiert()){
     titel(main,cat);
@@ -96,8 +132,7 @@ function baueNormaleAuswahl(main){
       const l=document.createElement("label");l.className="item";
       const cb=document.createElement("input");cb.type="checkbox";cb.value=item.id;cb.className="buffet-auswahl";cb.dataset.category=(item.category||"").toLowerCase();
       cb.onchange=()=>{aktualisiere();document.getElementById("speicherstatus").textContent=""};
-      const span=document.createElement("span");span.textContent=item.name+(item.vegan&&!item.name.includes("(V)")?" (V)":"");
-      l.append(cb,span);main.appendChild(l);
+      l.append(cb,speiseText(item));main.appendChild(l);
     });
   }
 }
@@ -106,7 +141,7 @@ function baueMengenAuswahl(main){
   titel(main,"Fingerfood");
   items.forEach(item=>{
     const l=document.createElement("label");l.className="item";
-    const span=document.createElement("span");span.textContent=item.name;
+    const span=speiseText(item);
     const n=document.createElement("input");n.type="number";n.min="0";n.step="10";n.value="0";n.className="menge";n.dataset.id=item.id;
     n.setAttribute("aria-label","Stückzahl "+item.name);
     n.onchange=()=>{if(Number(n.value)>0&&Number(n.value)<Number(eventData.minimum_quantity_per_item||10))n.value=eventData.minimum_quantity_per_item||10;aktualisiere();document.getElementById("speicherstatus").textContent=""};
