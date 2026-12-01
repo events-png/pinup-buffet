@@ -94,14 +94,14 @@ const listNames=new Set(['Salat, Tomate & Gurke','Ketchup, Burgersauce & Senf','
 // Fallback: kein Umbruch nach blossen Bindewoertern oder kurzen Restworten.
 function nameLines(name){
   if(cardLines[name])return cardLines[name];
-  const words=name.split(/\\s+/);if(words.length<3)return [name];
+  const words=name.split(/\s+/);if(words.length<3)return [name];
   const result=[];let line='';
   const max=24;
   for(const word of words){
     if(!line){line=word;continue}
     const next=line+' '+word;
     if(next.length<=max){line=next;continue}
-    if(/(?:\\s|^)(?:mit|und|von|in|auf|\\+|-)$/i.test(line)||line.length<9){
+    if(/(?:\s|^)(?:mit|und|von|in|auf|\+|-)$/i.test(line)||line.length<9){
       line=next;continue
     }
     result.push(line);line=word;
@@ -190,7 +190,10 @@ $('laden').onclick=async()=>{
   $('status').textContent=sets+' Satz/Sätze mit je '+oneSet.length+
     ' Schildern: '+(sets*oneSet.length)+' Schilder auf '+pages+
     ' A4-Seiten. '+excluded+' ungeprüfte Einträge ausgeschlossen.';
-  $('drucken').disabled=oneSet.length===0;
+  // Kein unvollständiges Set ausgeben: Gäste sollen nicht versehentlich
+  // glauben, die nicht erfassten Gerichte seien kein Teil des Buffets.
+  $('drucken').disabled=oneSet.length===0||excluded>0;
+  if(excluded>0)$('status').textContent+=' Druck gesperrt, bis alle Einträge vorliegen.';
 };
 $('drucken').onclick=()=>window.print();
 pruefeZugang();
