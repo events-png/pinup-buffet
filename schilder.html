@@ -191,7 +191,9 @@ $('laden').onclick=async()=>{
       allergen_review_status:'fachlich_geprueft'
     };
     const first=items.findIndex(x=>keys.includes(x.name));
-    return items.filter(x=>!keys.includes(x.name)).toSpliced(first,0,merged);
+    const output=items.filter(x=>!keys.includes(x.name));
+    output.splice(first,0,merged);
+    return output;
   }
   let oneSet=[...uniq.values()];
   oneSet=combinePrintingItems(oneSet,['Ketchup','Burgersauce','Senf'],'Ketchup, Burgersauce & Senf');
