@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - "schilder.html"
+      - "catering-v2.html"
       - ".github/workflows/pages-schilder.yml"
   workflow_dispatch:
 permissions:
@@ -23,11 +24,12 @@ jobs:
       - uses: actions/checkout@v4
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
-      - name: Prepare printer site
+      - name: Prepare Pages site
         run: |
           mkdir -p public
           cp schilder.html public/schilder.html
           cp index.html public/index.html
+          cp catering-v2.html public/catering-v2.html
       - uses: actions/upload-pages-artifact@v4
         with:
           path: public
